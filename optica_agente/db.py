@@ -27,6 +27,8 @@ CREATE TABLE IF NOT EXISTS pedidos (
     precio_venta REAL,
     demora TEXT,
     nota_proveedor TEXT,
+    opciones TEXT,
+    opcion_elegida TEXT,
     creado TEXT NOT NULL,
     actualizado TEXT NOT NULL
 );
@@ -34,6 +36,19 @@ CREATE TABLE IF NOT EXISTS conversaciones (
     telefono TEXT PRIMARY KEY,
     mensajes TEXT NOT NULL,
     actualizado TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS adjuntos (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    telefono TEXT NOT NULL,
+    tipo TEXT NOT NULL,
+    ruta TEXT NOT NULL,
+    token TEXT NOT NULL UNIQUE,
+    pedido_id INTEGER,
+    creado TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS pausas (
+    telefono TEXT PRIMARY KEY,
+    desde TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS mensajes_proveedor (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -61,6 +76,11 @@ def conexion():
 def inicializar() -> None:
     with conexion() as con:
         con.executescript(ESQUEMA)
+        # Bases creadas con una versión anterior
+        columnas = {f["name"] for f in con.execute("PRAGMA table_info(pedidos)")}
+        for col in ("opciones", "opcion_elegida"):
+            if col not in columnas:
+                con.execute(f"ALTER TABLE pedidos ADD COLUMN {col} TEXT")
 
 
 def _fila_a_pedido(fila: sqlite3.Row | None) -> dict | None:
@@ -68,6 +88,7 @@ def _fila_a_pedido(fila: sqlite3.Row | None) -> dict | None:
         return None
     pedido = dict(fila)
     pedido["datos"] = json.loads(pedido["datos"])
+    pedido["opciones"] = json.loads(pedido["opciones"]) if pedido.get("opciones") else []
     return pedido
 
 
@@ -108,6 +129,8 @@ def pedidos_por_estado(*estados: str) -> list[dict]:
 def actualizar_pedido(pedido_id: int, **campos) -> None:
     if not campos:
         return
+    if "opciones" in campos:
+        campos["opciones"] = json.dumps(campos["opciones"], ensure_ascii=False)
     campos["actualizado"] = _ahora()
     asignaciones = ", ".join(f"{k} = ?" for k in campos)
     with conexion() as con:
@@ -140,3 +163,55 @@ def guardar_conversacion(telefono: str, mensajes: list[dict]) -> None:
 def registrar_mensaje_proveedor(texto: str) -> None:
     with conexion() as con:
         con.execute("INSERT INTO mensajes_proveedor (texto, recibido) VALUES (?, ?)", (texto, _ahora()))
+
+
+# ---------- Adjuntos (fotos de recetas, armazones, listas de precios) ----------
+
+def guardar_adjunto(telefono: str, tipo: str, ruta: str, token: str) -> int:
+    with conexion() as con:
+        cur = con.execute(
+            "INSERT INTO adjuntos (telefono, tipo, ruta, token, creado) VALUES (?, ?, ?, ?, ?)",
+            (telefono, tipo, ruta, token, _ahora()),
+        )
+        return cur.lastrowid
+
+
+def obtener_adjunto(adjunto_id: int) -> dict | None:
+    with conexion() as con:
+        fila = con.execute("SELECT * FROM adjuntos WHERE id = ?", (adjunto_id,)).fetchone()
+    return dict(fila) if fila else None
+
+
+def adjunto_por_token(token: str) -> dict | None:
+    with conexion() as con:
+        fila = con.execute("SELECT * FROM adjuntos WHERE token = ?", (token,)).fetchone()
+    return dict(fila) if fila else None
+
+
+def asignar_adjuntos(ids: list[int], telefono: str, pedido_id: int) -> list[dict]:
+    """Asocia adjuntos del cliente a un pedido; ignora ids que no son de ese cliente."""
+    asignados = []
+    for i in ids:
+        adj = obtener_adjunto(i)
+        if adj and adj["telefono"] == telefono:
+            with conexion() as con:
+                con.execute("UPDATE adjuntos SET pedido_id = ? WHERE id = ?", (pedido_id, i))
+            asignados.append(adj)
+    return asignados
+
+
+# ---------- Pausas (cuando atendés vos personalmente a un cliente) ----------
+
+def pausar(telefono: str) -> None:
+    with conexion() as con:
+        con.execute("INSERT OR REPLACE INTO pausas (telefono, desde) VALUES (?, ?)", (telefono, _ahora()))
+
+
+def reanudar(telefono: str) -> None:
+    with conexion() as con:
+        con.execute("DELETE FROM pausas WHERE telefono = ?", (telefono,))
+
+
+def esta_pausado(telefono: str) -> bool:
+    with conexion() as con:
+        return con.execute("SELECT 1 FROM pausas WHERE telefono = ?", (telefono,)).fetchone() is not None

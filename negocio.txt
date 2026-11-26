@@ -1,0 +1,19 @@
+# Información que la secretaria usa para responder a los clientes.
+# Editá este archivo con los datos reales: lo que no esté acá, la secretaria no lo inventa (te deriva la consulta).
+
+Nombre: Óptica Asunción
+Dirección: Brasil 620 casi Azara, Asunción.
+Horario: [COMPLETAR, ej. lunes a viernes de 8 a 18 hs, sábados de 8 a 12 hs]
+Teléfono / WhatsApp: este mismo número.
+
+Cómo trabajamos:
+- El cliente puede traer su propio armazón. Con la seña del 50% mandamos a preparar el cristal y cuando el cliente pasa por la óptica con su armazón, el montaje se hace en minutos.
+- También tenemos armazones para elegir en el local.
+- Trabajamos con lentes monofocales, bifocales y multifocales, con opciones de antirreflejo y filtro de luz azul (Blue Cut).
+- Demora habitual del laboratorio: [COMPLETAR]
+
+Formas de pago de la seña: [COMPLETAR: transferencia (banco, cuenta, titular, CI/RUC), giro, efectivo en el local...]
+
+Preguntas frecuentes:
+- ¿Necesitan la medida del armazón? [COMPLETAR con cómo trabajan ustedes]
+- ¿Aceptan seguros médicos? [COMPLETAR]
